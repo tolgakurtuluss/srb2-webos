@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Fullscreen is off by default on the TV. The game window already covers the whole TV, and SDL's fullscreen mode drew the picture squeezed into part of the screen (found by Tolga with **Video Options > Fullscreen: No**). A config saved with fullscreen on is switched off once.
+
 ## 0.1.1
 
 - Sharper picture with readable text: the game now draws at 960x540 instead of 640x360. SRB2 scales its menus and HUD by the smaller of width/320 and height/200, so 640x360 drew them at 1x, small and blurred once the TV stretched them. At 960x540 they are drawn at 2x, and 960x540 is exactly half of a 1920x1080 TV.

@@ -59,7 +59,7 @@ Each curl handle gets `CURLOPT_CAINFO` set to the app's `cacert.pem`, since the 
 
 ### Defaults (`screen.c`, `r_fps.c`, `d_netcmd.c`, `g_game.c`)
 
-960x540 (menus and HUD at 2x, exactly half of 1080p, scaled up with nearest filtering), a 35 FPS cap (the game ticks at 35; interpolated frames cost too much CPU), mouse off, and normal fire on the left trigger (SRB2's default axis for it is the right stick in this layout).
+960x540 (menus and HUD at 2x, exactly half of 1080p, scaled up with nearest filtering), a 35 FPS cap (the game ticks at 35; interpolated frames cost too much CPU), fullscreen off (the window covers the TV anyway, and SDL fullscreen squeezed the picture on the TV), mouse off, and normal fire on the left trigger (SRB2's default axis for it is the right stick in this layout).
 
 ## 3. Game data
 

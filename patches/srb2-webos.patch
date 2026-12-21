@@ -169,7 +169,7 @@ index 4c52f75..5b2e8d0 100644
  	memcpy(columns, temp_columns, sizeof(column_t) * texture->width);
  	memcpy(posts, temp_posts, sizeof(post_t) * total_posts);
 diff --git a/src/screen.c b/src/screen.c
-index dc77a9a..632f88a 100644
+index dc77a9a..d07c2e0 100644
 --- a/src/screen.c
 +++ b/src/screen.c
 @@ -66,10 +66,20 @@ UINT8 setrenderneeded = 0;
@@ -193,7 +193,21 @@ index dc77a9a..632f88a 100644
  consvar_t cv_scr_depth = CVAR_INIT ("scr_depth", "16 bits", CV_SAVE, scr_depth_cons_t, NULL);
  
  CV_PossibleValue_t cv_renderer_t[] = {
-@@ -284,6 +294,27 @@ void SCR_CheckDefaultMode(void)
+@@ -84,7 +94,13 @@ consvar_t cv_renderer = CVAR_INIT ("renderer", "Software", CV_SAVE|CV_CALL, cv_r
+ 
+ static void SCR_ChangeFullscreen(void);
+ 
++#ifdef WEBOS_TV
++// On webOS the window already covers the whole TV. SDL's fullscreen mode there
++// drew the picture squeezed into part of the screen (Tolga's test, 0.1.1).
++consvar_t cv_fullscreen = CVAR_INIT ("fullscreen", "No", CV_SAVE|CV_CALL, CV_YesNo, SCR_ChangeFullscreen);
++#else
+ consvar_t cv_fullscreen = CVAR_INIT ("fullscreen", "Yes", CV_SAVE|CV_CALL, CV_YesNo, SCR_ChangeFullscreen);
++#endif
+ 
+ // =========================================================================
+ //                           SCREEN VARIABLES
+@@ -284,6 +300,42 @@ void SCR_CheckDefaultMode(void)
  	}
  	else
  	{
@@ -212,6 +226,21 @@ index dc77a9a..632f88a 100644
 +				CV_SetValue(&cv_scr_height, 540);
 +				CV_SetValue(&cv_scr_width_w, 960);
 +				CV_SetValue(&cv_scr_height_w, 540);
++				f = fopen(mark, "w");
++				if (f)
++					fclose(f);
++			}
++		}
++		// 0.1.0 and 0.1.1 saved fullscreen on; turn it off once
++		if (cv_fullscreen.value)
++		{
++			const char *mark = va("%s" PATHSEP "fullscreen-off-set", srb2home);
++			FILE *f = fopen(mark, "r");
++			if (f)
++				fclose(f);
++			else
++			{
++				CV_StealthSetValue(&cv_fullscreen, 0);
 +				f = fopen(mark, "w");
 +				if (f)
 +					fclose(f);
