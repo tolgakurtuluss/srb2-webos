@@ -2,7 +2,11 @@
 
 [Sonic Robo Blast 2](https://www.srb2.org) (SRB2), the free 3D Sonic fan game by Sonic Team Junior, running natively on LG webOS TVs. The package holds SRB2 2.2.15 built for the TV's 32-bit ARM chip, plus the unchanged official game data, so nothing else is needed.
 
-> Status: 0.1.2. Runs on a webOS 5 TV and plays with a gamepad. The TV remote doesn't reach the game yet; 0.1.1 and later log its keys to find out why. Built and run off-device: the ARM build loads the first level, draws it, plays music and reaches https servers under an ARM emulator. The load check passes for webOS 1.2 to 11. TV reports are welcome.
+![SRB2's tutorial zone on an LG TV](docs/screenshots/tutorial-zone-tv.jpg)
+
+*The tutorial zone on an LG webOS 5 TV, played with a gamepad (0.1.2, Fullscreen off).*
+
+> Status: 0.1.2. Runs on a webOS 5 TV and plays with a gamepad. The TV remote doesn't reach the game yet; 0.1.1 and later log its keys to find out why. Other webOS versions pass the load check (1.2 to 11) but haven't been played on yet, so reports are welcome.
 
 ## Features
 
