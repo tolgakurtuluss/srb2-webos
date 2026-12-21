@@ -169,19 +169,21 @@ index 4c52f75..5b2e8d0 100644
  	memcpy(columns, temp_columns, sizeof(column_t) * texture->width);
  	memcpy(posts, temp_posts, sizeof(post_t) * total_posts);
 diff --git a/src/screen.c b/src/screen.c
-index dc77a9a..7785e33 100644
+index dc77a9a..632f88a 100644
 --- a/src/screen.c
 +++ b/src/screen.c
-@@ -66,10 +66,18 @@ UINT8 setrenderneeded = 0;
+@@ -66,10 +66,20 @@ UINT8 setrenderneeded = 0;
  static CV_PossibleValue_t scr_depth_cons_t[] = {{8, "8 bits"}, {16, "16 bits"}, {24, "24 bits"}, {32, "32 bits"}, {0, NULL}};
  
  //added : 03-02-98: default screen mode, as loaded/saved in config
 +#ifdef WEBOS_TV
-+// TV CPUs draw the software renderer at 640x360 comfortably; raise it in Video Options
-+consvar_t cv_scr_width = CVAR_INIT ("scr_width", "640", CV_SAVE, CV_Unsigned, NULL);
-+consvar_t cv_scr_height = CVAR_INIT ("scr_height", "360", CV_SAVE, CV_Unsigned, NULL);
-+consvar_t cv_scr_width_w = CVAR_INIT ("scr_width_w", "640", CV_SAVE, CV_Unsigned, NULL);
-+consvar_t cv_scr_height_w = CVAR_INIT ("scr_height_w", "360", CV_SAVE, CV_Unsigned, NULL);
++// 960x540: menus and HUD are drawn at twice SRB2's 320x200 base (the scale
++// follows the smaller of width/320 and height/200, so 640x360 only got 1x),
++// and it is exactly half of a 1920x1080 TV, so nearest scaling stays sharp
++consvar_t cv_scr_width = CVAR_INIT ("scr_width", "960", CV_SAVE, CV_Unsigned, NULL);
++consvar_t cv_scr_height = CVAR_INIT ("scr_height", "540", CV_SAVE, CV_Unsigned, NULL);
++consvar_t cv_scr_width_w = CVAR_INIT ("scr_width_w", "960", CV_SAVE, CV_Unsigned, NULL);
++consvar_t cv_scr_height_w = CVAR_INIT ("scr_height_w", "540", CV_SAVE, CV_Unsigned, NULL);
 +#else
  consvar_t cv_scr_width = CVAR_INIT ("scr_width", "1280", CV_SAVE, CV_Unsigned, NULL);
  consvar_t cv_scr_height = CVAR_INIT ("scr_height", "800", CV_SAVE, CV_Unsigned, NULL);
@@ -191,6 +193,34 @@ index dc77a9a..7785e33 100644
  consvar_t cv_scr_depth = CVAR_INIT ("scr_depth", "16 bits", CV_SAVE, scr_depth_cons_t, NULL);
  
  CV_PossibleValue_t cv_renderer_t[] = {
+@@ -284,6 +294,27 @@ void SCR_CheckDefaultMode(void)
+ 	}
+ 	else
+ 	{
++#ifdef WEBOS_TV
++		// 0.1.0 saved 640x360, where menus and text were drawn at 1x and came
++		// out tiny and blurred on the TV; move such a config to 960x540 once
++		if (cv_scr_width.value == 640 && cv_scr_height.value == 360)
++		{
++			const char *mark = va("%s" PATHSEP "res-960x540-set", srb2home);
++			FILE *f = fopen(mark, "r");
++			if (f)
++				fclose(f);
++			else
++			{
++				CV_SetValue(&cv_scr_width, 960);
++				CV_SetValue(&cv_scr_height, 540);
++				CV_SetValue(&cv_scr_width_w, 960);
++				CV_SetValue(&cv_scr_height_w, 540);
++				f = fopen(mark, "w");
++				if (f)
++					fclose(f);
++			}
++		}
++#endif
+ 		CONS_Printf(M_GetText("Default resolution: %d x %d\n"), cv_scr_width.value, cv_scr_height.value);
+ 		CONS_Printf(M_GetText("Windowed resolution: %d x %d\n"), cv_scr_width_w.value, cv_scr_height_w.value);
+ 		CONS_Printf(M_GetText("Default bit depth: %d bits\n"), cv_scr_depth.value);
 diff --git a/src/sdl/CMakeLists.txt b/src/sdl/CMakeLists.txt
 index 8950846..55ad389 100644
 --- a/src/sdl/CMakeLists.txt
@@ -362,7 +392,7 @@ index b2396e2..aea9f45 100644
  	I_SetupMumble();
  #endif
 diff --git a/src/sdl/i_video.c b/src/sdl/i_video.c
-index 82583cc..12667ab 100644
+index 82583cc..134321a 100644
 --- a/src/sdl/i_video.c
 +++ b/src/sdl/i_video.c
 @@ -71,6 +71,9 @@
@@ -387,26 +417,18 @@ index 82583cc..12667ab 100644
  
  /**	\brief
  */
-@@ -166,12 +173,18 @@ static INT32 windowedModes[MAXWINMODES][2] =
+@@ -166,6 +173,10 @@ static INT32 windowedModes[MAXWINMODES][2] =
  	{1280, 960}, // 1.33,4.00
  	{1280, 800}, // 1.60,4.00
  	{1280, 720}, // 1.66
 +#ifdef WEBOS_TV
-+	{ 960, 540}, // 1.77, TV
++	{ 960, 540}, // 1.77, TV default: menus at 2x, exactly half of 1080p
++	{ 854, 480}, // 1.78, TV, lighter: menus still at 2x
 +#endif
  	{1152, 864}, // 1.33,3.60
  	{1024, 768}, // 1.33,3.20
  	{ 960, 600}, // 1.60,3.00
- 	{ 800, 600}, // 1.33,2.50
- 	{ 640, 480}, // 1.33,2.00
- 	{ 640, 400}, // 1.60,2.00
-+#ifdef WEBOS_TV
-+	{ 640, 360}, // 1.77, TV default
-+#endif
- 	{ 320, 240}, // 1.33,1.00
- 	{ 320, 200}, // 1.60,1.00
- };
-@@ -282,6 +295,9 @@ static void VidWaitChanged(void)
+@@ -282,6 +293,9 @@ static void VidWaitChanged(void)
  	if (renderer && rendermode == render_soft)
  	{
  #if SDL_VERSION_ATLEAST(2, 0, 18)
@@ -416,7 +438,7 @@ index 82583cc..12667ab 100644
  		SDL_RenderSetVSync(renderer, cv_vidwait.value ? 1 : 0);
  #endif
  	}
-@@ -691,6 +707,10 @@ static void Impl_HandleKeyboardEvent(SDL_KeyboardEvent evt, Uint32 type)
+@@ -691,7 +705,17 @@ static void Impl_HandleKeyboardEvent(SDL_KeyboardEvent evt, Uint32 type)
  	{
  		return;
  	}
@@ -425,9 +447,16 @@ index 82583cc..12667ab 100644
 +	if (!event.key)
 +#endif
  	event.key = Impl_SDL_Scancode_To_Keycode(evt.keysym.scancode);
++#ifdef WEBOS_TV
++	if (!event.key)
++		event.key = webos_key_from_sym(evt.keysym.sym);
++	if (!evt.repeat)
++		webos_log_key(type == SDL_KEYDOWN, evt.keysym.scancode, evt.keysym.sym, event.key);
++#endif
  	event.repeated = (evt.repeat != 0);
  	if (event.key) D_PostEvent(&event);
-@@ -973,8 +993,60 @@ void I_GetEvent(void)
+ }
+@@ -973,8 +997,60 @@ void I_GetEvent(void)
  				Impl_HandleMouseWheelEvent(evt.wheel);
  				break;
  			case SDL_JOYAXISMOTION:
@@ -488,7 +517,7 @@ index 82583cc..12667ab 100644
  #if 0
  			case SDL_JOYHATMOTION:
  				Impl_HandleJoystickHatEvent(evt.jhat)
-@@ -982,6 +1054,10 @@ void I_GetEvent(void)
+@@ -982,11 +1058,18 @@ void I_GetEvent(void)
  #endif
  			case SDL_JOYBUTTONUP:
  			case SDL_JOYBUTTONDOWN:
@@ -499,7 +528,15 @@ index 82583cc..12667ab 100644
  				Impl_HandleJoystickButtonEvent(evt.jbutton, evt.type);
  				break;
  			case SDL_JOYDEVICEADDED:
-@@ -1061,6 +1137,9 @@ void I_GetEvent(void)
+ 				{
+ 					SDL_Joystick *newjoy = SDL_JoystickOpen(evt.jdevice.which);
++#ifdef WEBOS_TV
++					webos_log_joystick_added(evt.jdevice.which);
++#endif
+ 
+ 					CONS_Debug(DBG_GAMELOGIC, "Joystick device index %d added\n", evt.jdevice.which + 1);
+ 
+@@ -1061,6 +1144,9 @@ void I_GetEvent(void)
  				}
  				break;
  			case SDL_JOYDEVICEREMOVED:
@@ -509,7 +546,7 @@ index 82583cc..12667ab 100644
  				if (JoyInfo.dev && !SDL_JoystickGetAttached(JoyInfo.dev))
  				{
  					CONS_Debug(DBG_GAMELOGIC, "Joystick1 removed, device index: %d\n", JoyInfo.oldjoy);
-@@ -1648,13 +1727,38 @@ static SDL_bool Impl_CreateWindow(SDL_bool fullscreen)
+@@ -1648,13 +1734,38 @@ static SDL_bool Impl_CreateWindow(SDL_bool fullscreen)
  
  	if (window == NULL)
  	{
@@ -548,7 +585,7 @@ index 82583cc..12667ab 100644
  }
  
  /*
-@@ -1742,6 +1846,9 @@ void I_StartupGraphics(void)
+@@ -1742,6 +1853,9 @@ void I_StartupGraphics(void)
  	// Previously audio was init here for questionable reasons?
  	if (SDL_InitSubSystem(SDL_INIT_VIDEO) < 0)
  	{
@@ -560,10 +597,10 @@ index 82583cc..12667ab 100644
  	}
 diff --git a/src/sdl/webos.c b/src/sdl/webos.c
 new file mode 100644
-index 0000000..ba64816
+index 0000000..6d22e8d
 --- /dev/null
 +++ b/src/sdl/webos.c
-@@ -0,0 +1,422 @@
+@@ -0,0 +1,461 @@
 +// SONIC ROBO BLAST 2 - LG webOS TV port (see webos.h)
 +// Part of srb2-webos (https://github.com/tolgakurtuluss/srb2-webos), GPL-2.0-or-later like SRB2.
 +
@@ -676,6 +713,8 @@ index 0000000..ba64816
 +	// the game handles the remote's Back key itself; hide the pointer after 5 s
 +	SDL_SetHint("SDL_WEBOS_ACCESS_POLICY_KEYS_BACK", "true");
 +	SDL_SetHint("SDL_WEBOS_CURSOR_SLEEP_TIME", "5000");
++	// scale the game's picture up to the TV with sharp pixels, not smoothed ones
++	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
 +}
 +
 +/* ---- bundled SDL-webOS, with a way back to the TV's own SDL ---- */
@@ -886,6 +925,43 @@ index 0000000..ba64816
 +	return key;
 +}
 +
++int webos_key_from_sym(int sym)
++{
++	switch (sym)
++	{
++		case SDLK_UP:       return KEY_UPARROW;
++		case SDLK_DOWN:     return KEY_DOWNARROW;
++		case SDLK_LEFT:     return KEY_LEFTARROW;
++		case SDLK_RIGHT:    return KEY_RIGHTARROW;
++		case SDLK_RETURN:
++		case SDLK_KP_ENTER:
++		case SDLK_SELECT:   return KEY_ENTER;
++		case SDLK_ESCAPE:
++		case SDLK_AC_BACK:  return KEY_ESCAPE;
++		case SDLK_BACKSPACE: return KEY_BACKSPACE;
++		default: return 0;
++	}
++}
++
++void webos_log_key(int down, int scancode, int sym, int key)
++{
++	static int logged = 0;
++	if (logged >= 200)
++		return;
++	logged++;
++	printf("webOS: key %s scancode %d sym 0x%x -> game key %d\n", down ? "down" : "up", scancode, sym, key);
++}
++
++void webos_log_joystick_added(int device_index)
++{
++	SDL_JoystickGUID guid = SDL_JoystickGetDeviceGUID(device_index);
++	printf("webOS: joystick %d added: %s, usb %02x%02x:%02x%02x, %s%s\n", device_index,
++		SDL_JoystickNameForIndex(device_index) ? SDL_JoystickNameForIndex(device_index) : "?",
++		guid.data[5], guid.data[4], guid.data[9], guid.data[8],
++		webos_is_virtual_pad(device_index) ? "LG virtual" : "real",
++		SDL_IsGameController(device_index) ? ", has a gamepad mapping" : "");
++}
++
 +/* ---- gamepads ---- */
 +
 +// LG's network input service and the remote can show up as gamepads with
@@ -988,10 +1064,10 @@ index 0000000..ba64816
 +#endif // WEBOS_TV
 diff --git a/src/sdl/webos.h b/src/sdl/webos.h
 new file mode 100644
-index 0000000..f909033
+index 0000000..de14009
 --- /dev/null
 +++ b/src/sdl/webos.h
-@@ -0,0 +1,50 @@
+@@ -0,0 +1,55 @@
 +// SONIC ROBO BLAST 2 - LG webOS TV port
 +// Part of srb2-webos (https://github.com/tolgakurtuluss/srb2-webos), GPL-2.0-or-later like SRB2.
 +//
@@ -1028,6 +1104,11 @@ index 0000000..f909033
 +// Remote keys: returns the SRB2 key code for an SDL scancode, or 0 to fall
 +// through to the normal table. down: press or release.
 +int webos_remote_key(int scancode, int down);
++// key code from the SDL key symbol, for keys that come with an unknown scancode
++int webos_key_from_sym(int sym);
++// the first key and joystick events go to stdout.log, to see what a TV sends
++void webos_log_key(int down, int scancode, int sym, int key);
++void webos_log_joystick_added(int device_index);
 +
 +// LG's network input and Magic Remote can show up as gamepads; real ones first
 +SDL_bool webos_is_virtual_pad(int device_index);

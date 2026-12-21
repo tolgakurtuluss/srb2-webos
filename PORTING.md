@@ -38,7 +38,7 @@ Almost everything is inside `#ifdef WEBOS_TV`.
 ### `src/sdl/i_video.c`
 
 - GameController button and axis events are turned into the joystick events SRB2 already handles, in Xbox order (A B X Y LB RB Back Start LS RS; LX LY RX RY LT RT), which is what SRB2's default bindings expect. Raw joystick events from the same pad are dropped.
-- 960x540 and 640x360 are added to the mode list.
+- 960x540 and 854x480 are added to the mode list. (0.1.0 used 640x360, but SRB2 scales menus and HUD by min(width/320, height/200), so that drew text at 1x.)
 - After the window opens, text input is stopped (SDL starts it with the video; on a TV it opens LG's keyboard). SRB2 starts it again for chat, the console and text fields.
 - `SDL_RenderSetVSync` is a weak symbol and only called when the TV's SDL has it.
 
@@ -59,7 +59,7 @@ Each curl handle gets `CURLOPT_CAINFO` set to the app's `cacert.pem`, since the 
 
 ### Defaults (`screen.c`, `r_fps.c`, `d_netcmd.c`, `g_game.c`)
 
-640x360, a 35 FPS cap (the game ticks at 35; interpolated frames cost too much CPU), mouse off, and normal fire on the left trigger (SRB2's default axis for it is the right stick in this layout).
+960x540 (menus and HUD at 2x, exactly half of 1080p, scaled up with nearest filtering), a 35 FPS cap (the game ticks at 35; interpolated frames cost too much CPU), mouse off, and normal fire on the left trigger (SRB2's default axis for it is the right stick in this layout).
 
 ## 3. Game data
 

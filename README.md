@@ -2,7 +2,7 @@
 
 [Sonic Robo Blast 2](https://www.srb2.org) (SRB2), the free 3D Sonic fan game by Sonic Team Junior, running natively on LG webOS TVs. The package holds SRB2 2.2.15 built for the TV's 32-bit ARM chip, plus the unchanged official game data, so nothing else is needed.
 
-> Status: 0.1.0, not yet tried on a TV. Built and run off-device: the ARM build loads the first level, draws it, plays music and reaches https servers under an ARM emulator. The load check passes for webOS 1.2 to 11. TV reports are welcome.
+> Status: 0.1.1. 0.1.0 started on a webOS 5 TV, with a blurry picture and the remote not reaching the game; 0.1.1 fixes the picture and logs the remote's keys. Built and run off-device: the ARM build loads the first level, draws it, plays music and reaches https servers under an ARM emulator. The load check passes for webOS 1.2 to 11. TV reports are welcome.
 
 ## Features
 
@@ -10,7 +10,7 @@
 - Online play on the regular SRB2 server list (same version as the PC game), and LAN games
 - Gamepads: any pad SDL knows gets the same layout as an Xbox pad; LG's virtual gamepads are skipped when a real pad is plugged in
 - TV remote: menus, and simple play with the arrows and colour keys
-- Software renderer at 640x360 by default, capped at 35 frames a second, to suit TV processors
+- Software renderer at 960x540 by default, capped at 35 frames a second, to suit TV processors
 - Ships webosbrew's SDL-webOS 2.30, with a way back to the TV's own SDL
 
 ## Install
@@ -48,7 +48,7 @@ Settings, saves, addons, screenshots and logs are kept in the app's home folder 
 - `logs/`: SRB2's own log of each start
 - `crash-log.txt`: written if the game crashes, with a backtrace
 
-TV defaults differ from the PC game: 640x360 instead of 1280x800, a 35 FPS cap, the mouse off (the Magic Remote pointer would turn the camera) and normal fire on the left trigger. **Options > Video Options** has 960x540, 1280x720 and 1920x1080 if your TV keeps up.
+TV defaults differ from the PC game: 960x540 instead of 1280x800, a 35 FPS cap, the mouse off (the Magic Remote pointer would turn the camera) and normal fire on the left trigger. **Options > Video Options** has 854x480 if the game is slow, and 1280x720 or 1920x1080 if your TV keeps up. Below 400 pixels of height, menus and text are drawn at 1x and get hard to read.
 
 ### If the game doesn't start
 
