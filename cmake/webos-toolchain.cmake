@@ -1,0 +1,17 @@
+# CMake toolchain for LG webOS TVs (32-bit ARM, softfp), using the
+# openlgtv buildroot-nc4 SDK. Pass -DWEBOS_SDK=<sdk dir>.
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR armv7l)
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES WEBOS_SDK)
+if(NOT WEBOS_SDK)
+  set(WEBOS_SDK $ENV{WEBOS_SDK})
+endif()
+set(CMAKE_SYSROOT ${WEBOS_SDK}/arm-webos-linux-gnueabi/sysroot)
+set(CMAKE_C_COMPILER ${WEBOS_SDK}/bin/arm-webos-linux-gnueabi-gcc)
+set(CMAKE_CXX_COMPILER ${WEBOS_SDK}/bin/arm-webos-linux-gnueabi-g++)
+set(CMAKE_ASM_COMPILER ${WEBOS_SDK}/bin/arm-webos-linux-gnueabi-gcc)
+set(CMAKE_FIND_ROOT_PATH ${CMAKE_SYSROOT})
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)

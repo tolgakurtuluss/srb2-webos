@@ -1,0 +1,62 @@
+name: Build ipk
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# pushes in quick succession run one after another, so two runs never race to
+# create the same release
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: scripts/build.sh
+
+      - name: webOS compatibility check (webOS 1.2 to 11, real firmware symbol lists)
+        run: |
+          R=work/arm-webos-linux-gnueabi_sdk-buildroot/bin/arm-webos-linux-gnueabi-readelf
+          # as shipped: with the bundled SDL-webOS
+          python3 compat/check-compat.py work/build-srb2/bin/srb2 --readelf $R \
+            --bundled work/sdl-webos/lib/libSDL2-2.0.so.0 --markdown compat.md
+          # the fallback on the TV's own SDL, which the game uses when SDL-webOS can't open the display
+          python3 compat/check-compat.py work/build-srb2/bin/srb2 --readelf $R --min 5.0.0 \
+            --markdown compat-tvsdl.md
+          { echo "#### With the bundled SDL-webOS"; cat compat.md; echo; echo "#### Fallback on the TV's own SDL"; cat compat-tvsdl.md; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Homebrew Channel manifest
+        run: python3 scripts/make-manifest.py dist/*.ipk dist/com.tk.srb2.manifest.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipk
+          path: |
+            dist/*.ipk
+            dist/*.manifest.json
+          compression-level: 0
+
+      - name: Release on version bump
+        if: github.ref == 'refs/heads/main'
+        run: |
+          VER=$(python3 -c 'import json;print(json.load(open("webos/appinfo.json"))["version"])')
+          if gh release view "v$VER" >/dev/null 2>&1; then
+            echo "v$VER already released"
+          else
+            awk -v v="## $VER" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
+            printf '\n### Which webOS releases can load this build\n\nChecked against library lists from real LG firmware images. "Loads" means every library and function the game needs is there; it is not a play test.\n\n' >> notes.md
+            cat compat.md >> notes.md
+            printf '\nIf the bundled SDL-webOS cannot open the display, the game restarts on the TV'"'"'s own SDL. That fallback loads on:\n\n' >> notes.md
+            cat compat-tvsdl.md >> notes.md
+            gh release create "v$VER" dist/*.ipk dist/com.tk.srb2.manifest.json --title "v$VER" --notes-file notes.md
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,11 @@
+{
+  "id": "com.tk.srb2",
+  "version": "0.1.0",
+  "vendor": "SRB2 webOS port",
+  "type": "native",
+  "main": "srb2",
+  "title": "Sonic Robo Blast 2",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "iconColor": "#1b3fbf"
+}

@@ -1,0 +1,1044 @@
+diff --git a/src/g_game.c b/src/g_game.c
+index 1c186ae..447a5ed 100644
+--- a/src/g_game.c
++++ b/src/g_game.c
+@@ -408,7 +408,13 @@ consvar_t cv_turnaxis = CVAR_INIT ("joyaxis_turn", "Z-Axis", CV_SAVE, joyaxis_co
+ consvar_t cv_jumpaxis = CVAR_INIT ("joyaxis_jump", "None", CV_SAVE, joyaxis_cons_t, NULL);
+ consvar_t cv_spinaxis = CVAR_INIT ("joyaxis_spin", "None", CV_SAVE, joyaxis_cons_t, NULL);
+ consvar_t cv_fireaxis = CVAR_INIT ("joyaxis_fire", "Z-Rudder", CV_SAVE, joyaxis_cons_t, NULL);
++#ifdef WEBOS_TV
++// gamepads come through SDL's GameController layer: axes LX LY RX RY LT RT,
++// so Z-Axis is the right stick; normal fire goes on the left trigger
++consvar_t cv_firenaxis = CVAR_INIT ("joyaxis_firenormal", "Y-Rudder", CV_SAVE, joyaxis_cons_t, NULL);
++#else
+ consvar_t cv_firenaxis = CVAR_INIT ("joyaxis_firenormal", "Z-Axis", CV_SAVE, joyaxis_cons_t, NULL);
++#endif
+ consvar_t cv_deadzone = CVAR_INIT ("joy_deadzone", "0.125", CV_FLOAT|CV_SAVE, zerotoone_cons_t, NULL);
+ consvar_t cv_digitaldeadzone = CVAR_INIT ("joy_digdeadzone", "0.25", CV_FLOAT|CV_SAVE, zerotoone_cons_t, NULL);
+ 
+@@ -419,7 +425,11 @@ consvar_t cv_turnaxis2 = CVAR_INIT ("joyaxis2_turn", "Z-Axis", CV_SAVE, joyaxis_
+ consvar_t cv_jumpaxis2 = CVAR_INIT ("joyaxis2_jump", "None", CV_SAVE, joyaxis_cons_t, NULL);
+ consvar_t cv_spinaxis2 = CVAR_INIT ("joyaxis2_spin", "None", CV_SAVE, joyaxis_cons_t, NULL);
+ consvar_t cv_fireaxis2 = CVAR_INIT ("joyaxis2_fire", "Z-Rudder", CV_SAVE, joyaxis_cons_t, NULL);
++#ifdef WEBOS_TV
++consvar_t cv_firenaxis2 = CVAR_INIT ("joyaxis2_firenormal", "Y-Rudder", CV_SAVE, joyaxis_cons_t, NULL);
++#else
+ consvar_t cv_firenaxis2 = CVAR_INIT ("joyaxis2_firenormal", "Z-Axis", CV_SAVE, joyaxis_cons_t, NULL);
++#endif
+ consvar_t cv_deadzone2 = CVAR_INIT ("joy_deadzone2", "0.125", CV_FLOAT|CV_SAVE, zerotoone_cons_t, NULL);
+ consvar_t cv_digitaldeadzone2 = CVAR_INIT ("joy_digdeadzone2", "0.25", CV_FLOAT|CV_SAVE, zerotoone_cons_t, NULL);
+ 
+diff --git a/src/netcode/d_netcmd.c b/src/netcode/d_netcmd.c
+index 94170fa..09ffed4 100644
+--- a/src/netcode/d_netcmd.c
++++ b/src/netcode/d_netcmd.c
+@@ -256,7 +256,12 @@ consvar_t cv_skipmapcheck = CVAR_INIT ("skipmapcheck", "Off", CV_SAVE, CV_OnOff,
+ 
+ INT32 cv_debug;
+ 
++#ifdef WEBOS_TV
++// the Magic Remote's pointer would turn the camera
++consvar_t cv_usemouse = CVAR_INIT ("use_mouse", "Off", CV_SAVE|CV_CALL,usemouse_cons_t, I_StartupMouse);
++#else
+ consvar_t cv_usemouse = CVAR_INIT ("use_mouse", "On", CV_SAVE|CV_CALL,usemouse_cons_t, I_StartupMouse);
++#endif
+ consvar_t cv_usemouse2 = CVAR_INIT ("use_mouse2", "Off", CV_SAVE|CV_CALL,usemouse_cons_t, I_StartupMouse2);
+ 
+ consvar_t cv_usejoystick = CVAR_INIT ("use_gamepad", "1", CV_SAVE|CV_CALL, usejoystick_cons_t, I_InitJoystick);
+diff --git a/src/netcode/d_netfil.c b/src/netcode/d_netfil.c
+index bfb6783..4da39fd 100644
+--- a/src/netcode/d_netfil.c
++++ b/src/netcode/d_netfil.c
+@@ -12,6 +12,9 @@
+ 
+ #ifdef HAVE_CURL
+ #include <curl/curl.h>
++#ifdef WEBOS_TV
++const char *webos_ca_file(void);
++#endif
+ #endif
+ 
+ #include <stdio.h>
+@@ -1654,6 +1657,11 @@ boolean CURLPrepareFile(const char* url, int dfilenum)
+ 
+ 		// Follow a redirect request, if sent by the server.
+ 		curl_easy_setopt(http_handle, CURLOPT_FOLLOWLOCATION, 1L);
++#ifdef WEBOS_TV
++		// the TV has no CA store of its own; the app ships Mozilla's
++		if (webos_ca_file())
++			curl_easy_setopt(http_handle, CURLOPT_CAINFO, webos_ca_file());
++#endif
+ 
+ 		curl_easy_setopt(http_handle, CURLOPT_FAILONERROR, 1L);
+ 
+diff --git a/src/netcode/http-mserv.c b/src/netcode/http-mserv.c
+index 8ce20af..79096a2 100644
+--- a/src/netcode/http-mserv.c
++++ b/src/netcode/http-mserv.c
+@@ -16,6 +16,9 @@ Documentation available here.
+ 
+ #ifdef HAVE_CURL
+ #include <curl/curl.h>
++#ifdef WEBOS_TV
++const char *webos_ca_file(void);
++#endif
+ #endif
+ 
+ #include "../doomdef.h"
+@@ -232,6 +235,11 @@ HMS_connect (int proto, const char *format, ...)
+ 
+ 	curl_easy_setopt(curl, CURLOPT_URL, url);
+ 	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
++#ifdef WEBOS_TV
++	// the TV has no CA store of its own; the app ships Mozilla's
++	if (webos_ca_file())
++		curl_easy_setopt(curl, CURLOPT_CAINFO, webos_ca_file());
++#endif
+ 
+ #ifndef NO_IPV6
+ 	if (proto == PROTO_V6)
+diff --git a/src/r_fps.c b/src/r_fps.c
+index 71f6e59..ad311ec 100644
+--- a/src/r_fps.c
++++ b/src/r_fps.c
+@@ -39,7 +39,12 @@ static CV_PossibleValue_t fpscap_cons_t[] = {
+ 	{0, "Match refresh rate"},
+ 	{0, NULL}
+ };
++#ifdef WEBOS_TV
++// the game runs at 35 tics a second; drawing in-between frames costs a TV CPU too much
++consvar_t cv_fpscap = CVAR_INIT ("fpscap", "35", CV_SAVE, fpscap_cons_t, NULL);
++#else
+ consvar_t cv_fpscap = CVAR_INIT ("fpscap", "Match refresh rate", CV_SAVE, fpscap_cons_t, NULL);
++#endif
+ 
+ ps_metric_t ps_interp_frac = {0};
+ ps_metric_t ps_interp_lag = {0};
+diff --git a/src/r_textures.c b/src/r_textures.c
+index 4c52f75..5b2e8d0 100644
+--- a/src/r_textures.c
++++ b/src/r_textures.c
+@@ -34,6 +34,11 @@
+ 
+ #include <errno.h>
+ 
++// The column and post tables follow the pixels in one block. Keep them on an
++// 8-byte boundary: 32-bit ARM (webOS TVs) stops with SIGBUS on unaligned
++// multi-word stores, which x86 and 64-bit ARM let through.
++#define PIXELS_ALIGNED(n) ((((size_t)(n)) + 7) & ~(size_t)7)
++
+ //
+ // TEXTURE_T CACHING
+ // When a texture is first needed, it counts the number of composite columns
+@@ -344,14 +349,14 @@ UINT8 *R_GenerateTexture(size_t texnum)
+ 
+ 			Patch_CalcDataSizes(realpatch, &total_pixels, &total_posts);
+ 
+-			blocksize = (sizeof(column_t) * texture->width) + (sizeof(post_t) * total_posts) + (sizeof(UINT8) * total_pixels);
++			blocksize = (sizeof(column_t) * texture->width) + (sizeof(post_t) * total_posts) + PIXELS_ALIGNED(total_pixels);
+ 			texturememory += blocksize;
+ 
+ 			block = Z_Calloc(blocksize, PU_STATIC, &texturecache[texnum]);
+ 			blocktex = block;
+ 
+-			columns = (column_t *)(block + (sizeof(UINT8) * total_pixels));
+-			posts = (post_t *)(block + (sizeof(UINT8) * total_pixels) + (sizeof(column_t) * texture->width));
++			columns = (column_t *)(block + PIXELS_ALIGNED(total_pixels));
++			posts = (post_t *)(block + PIXELS_ALIGNED(total_pixels) + (sizeof(column_t) * texture->width));
+ 
+ 			texturecolumns[texnum] = columns;
+ 
+@@ -537,7 +542,7 @@ UINT8 *R_GenerateTexture(size_t texnum)
+ #endif
+ 	}
+ 
+-	blocksize = (sizeof(column_t) * texture->width) + (sizeof(post_t) * total_posts) + (sizeof(UINT8) * total_pixels);
++	blocksize = (sizeof(column_t) * texture->width) + (sizeof(post_t) * total_posts) + PIXELS_ALIGNED(total_pixels);
+ 	texturememory += blocksize;
+ 
+ 	block = Z_Calloc(blocksize, PU_STATIC, &texturecache[texnum]);
+@@ -547,8 +552,8 @@ UINT8 *R_GenerateTexture(size_t texnum)
+ 
+ 	Z_Free(temp_block);
+ 
+-	columns = (column_t *)(block + (sizeof(UINT8) * total_pixels));
+-	posts = (post_t *)(block + (sizeof(UINT8) * total_pixels) + (sizeof(column_t) * texture->width));
++	columns = (column_t *)(block + PIXELS_ALIGNED(total_pixels));
++	posts = (post_t *)(block + PIXELS_ALIGNED(total_pixels) + (sizeof(column_t) * texture->width));
+ 
+ 	memcpy(columns, temp_columns, sizeof(column_t) * texture->width);
+ 	memcpy(posts, temp_posts, sizeof(post_t) * total_posts);
+diff --git a/src/screen.c b/src/screen.c
+index dc77a9a..7785e33 100644
+--- a/src/screen.c
++++ b/src/screen.c
+@@ -66,10 +66,18 @@ UINT8 setrenderneeded = 0;
+ static CV_PossibleValue_t scr_depth_cons_t[] = {{8, "8 bits"}, {16, "16 bits"}, {24, "24 bits"}, {32, "32 bits"}, {0, NULL}};
+ 
+ //added : 03-02-98: default screen mode, as loaded/saved in config
++#ifdef WEBOS_TV
++// TV CPUs draw the software renderer at 640x360 comfortably; raise it in Video Options
++consvar_t cv_scr_width = CVAR_INIT ("scr_width", "640", CV_SAVE, CV_Unsigned, NULL);
++consvar_t cv_scr_height = CVAR_INIT ("scr_height", "360", CV_SAVE, CV_Unsigned, NULL);
++consvar_t cv_scr_width_w = CVAR_INIT ("scr_width_w", "640", CV_SAVE, CV_Unsigned, NULL);
++consvar_t cv_scr_height_w = CVAR_INIT ("scr_height_w", "360", CV_SAVE, CV_Unsigned, NULL);
++#else
+ consvar_t cv_scr_width = CVAR_INIT ("scr_width", "1280", CV_SAVE, CV_Unsigned, NULL);
+ consvar_t cv_scr_height = CVAR_INIT ("scr_height", "800", CV_SAVE, CV_Unsigned, NULL);
+ consvar_t cv_scr_width_w = CVAR_INIT ("scr_width_w", "640", CV_SAVE, CV_Unsigned, NULL);
+ consvar_t cv_scr_height_w = CVAR_INIT ("scr_height_w", "400", CV_SAVE, CV_Unsigned, NULL);
++#endif
+ consvar_t cv_scr_depth = CVAR_INIT ("scr_depth", "16 bits", CV_SAVE, scr_depth_cons_t, NULL);
+ 
+ CV_PossibleValue_t cv_renderer_t[] = {
+diff --git a/src/sdl/CMakeLists.txt b/src/sdl/CMakeLists.txt
+index 8950846..55ad389 100644
+--- a/src/sdl/CMakeLists.txt
++++ b/src/sdl/CMakeLists.txt
+@@ -7,6 +7,7 @@ target_sources(SRB2SDL2 PRIVATE
+ 	i_system.c
+ 	i_main.c
+ 	i_video.c
++	webos.c
+ 	dosstr.c
+ 	endtxt.c
+ 	hwsym_sdl.c
+diff --git a/src/sdl/i_main.c b/src/sdl/i_main.c
+index b2177e5..a205f5c 100644
+--- a/src/sdl/i_main.c
++++ b/src/sdl/i_main.c
+@@ -18,6 +18,9 @@
+ /// \brief Main program, simply calls D_SRB2Main and D_SRB2Loop, the high level loop.
+ 
+ #include "../doomdef.h"
++#ifdef WEBOS_TV
++#include "webos.h"
++#endif
+ #include "../m_argv.h"
+ #include "../d_main.h"
+ #include "../m_misc.h"/* path shit */
+@@ -178,6 +181,10 @@ int main(int argc, char **argv)
+ 	myargc = argc;
+ 	myargv = argv; /// \todo pull out path to exe from this string
+ 
++#ifdef WEBOS_TV
++	webos_init(argc, argv);
++#endif
++
+ #ifdef HAVE_TTF
+ #ifdef _WIN32
+ 	I_StartupTTF(FONTPOINTSIZE, SDL_INIT_VIDEO|SDL_INIT_AUDIO, SDL_SWSURFACE);
+diff --git a/src/sdl/i_system.c b/src/sdl/i_system.c
+index b2396e2..aea9f45 100644
+--- a/src/sdl/i_system.c
++++ b/src/sdl/i_system.c
+@@ -202,6 +202,9 @@ static char returnWadPath[256];
+ #include "../filesrch.h"
+ #include "endtxt.h"
+ #include "sdlmain.h"
++#ifdef WEBOS_TV
++#include "webos.h"
++#endif
+ 
+ #include "../i_joy.h"
+ 
+@@ -440,7 +443,11 @@ static void I_ReportSignal(int num, int coredumped)
+ 	SDL_ShowMessageBox(&messageboxdata, &buttonid);
+ 
+ #if SDL_VERSION_ATLEAST(2,0,14)
+-	if (buttonid == 1)
++	if (buttonid == 1
++#ifdef WEBOS_TV
++		&& SDL_OpenURL // weak: missing on the TV's own SDL before 2.0.14
++#endif
++		)
+ 		SDL_OpenURL("https://www.srb2.org/discord");
+ #endif
+ }
+@@ -1139,6 +1146,18 @@ void I_GetJoystickEvents(void)
+ 	}
+ #endif
+ 
++#ifdef WEBOS_TV
++	// a gamepad's d-pad, read through SDL's GameController layer, is hat 1
++	if (webos_pad_controller(SDL_JoystickInstanceID(JoyInfo.dev)))
++	{
++		SDL_GameController *gc = webos_pad_controller(SDL_JoystickInstanceID(JoyInfo.dev));
++		if (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_DPAD_UP   )) joyhats |= 0x1;
++		if (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_DPAD_DOWN )) joyhats |= 0x2;
++		if (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_DPAD_LEFT )) joyhats |= 0x4;
++		if (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) joyhats |= 0x8;
++	}
++	else
++#endif
+ 	for (i = JoyInfo.hats - 1; i >= 0; i--)
+ 	{
+ 		Uint8 hat = SDL_JoystickGetHat(JoyInfo.dev, i);
+@@ -1303,6 +1322,9 @@ static int joy_open(int joyindex)
+ 			JoyInfo.hats = JOYHATS;
+ 
+ 		JoyInfo.balls = SDL_JoystickNumBalls(JoyInfo.dev);
++#ifdef WEBOS_TV
++		webos_pad_opened(JoyInfo.dev);
++#endif
+ 
+ 		//Joystick.bGamepadStyle = !stricmp(SDL_JoystickName(JoyInfo.dev), "pad");
+ 
+@@ -1411,6 +1433,18 @@ void I_GetJoystick2Events(void)
+ 	}
+ #endif
+ 
++#ifdef WEBOS_TV
++	// a gamepad's d-pad, read through SDL's GameController layer, is hat 1
++	if (webos_pad_controller(SDL_JoystickInstanceID(JoyInfo2.dev)))
++	{
++		SDL_GameController *gc = webos_pad_controller(SDL_JoystickInstanceID(JoyInfo2.dev));
++		if (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_DPAD_UP   )) joyhats |= 0x1;
++		if (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_DPAD_DOWN )) joyhats |= 0x2;
++		if (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_DPAD_LEFT )) joyhats |= 0x4;
++		if (SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) joyhats |= 0x8;
++	}
++	else
++#endif
+ 	for (i = JoyInfo2.hats - 1; i >= 0; i--)
+ 	{
+ 		Uint8 hat = SDL_JoystickGetHat(JoyInfo2.dev, i);
+@@ -1575,6 +1609,9 @@ static int joy_open2(int joyindex)
+ 			JoyInfo2.hats = JOYHATS;
+ 
+ 		JoyInfo2.balls = SDL_JoystickNumBalls(JoyInfo2.dev);
++#ifdef WEBOS_TV
++		webos_pad_opened(JoyInfo2.dev);
++#endif
+ 
+ 		//Joystick.bGamepadStyle = !stricmp(SDL_JoystickName(JoyInfo2.dev), "pad");
+ 
+@@ -1610,6 +1647,16 @@ void I_InitJoystick(void)
+ 		}
+ 	}
+ 
++#ifdef WEBOS_TV
++	// LG's network input or Magic Remote can be pad 1; use a real gamepad first
++	if (cv_usejoystick.value > 0 && cv_usejoystick.value <= SDL_NumJoysticks()
++		&& webos_is_virtual_pad(cv_usejoystick.value-1))
++	{
++		int real = webos_first_real_pad();
++		if (real >= 0 && real + 1 != cv_usejoystick2.value)
++			cv_usejoystick.value = real + 1;
++	}
++#endif
+ 	if (cv_usejoystick.value)
+ 		newjoy = SDL_JoystickOpen(cv_usejoystick.value-1);
+ 
+@@ -2448,16 +2495,30 @@ INT32 I_StartupSystem(void)
+ #ifdef NEWSIGNALHANDLER
+ 	// This is useful when debugging. It lets GDB attach to
+ 	// the correct process easily.
++#ifdef WEBOS_TV
++	// One process: webOS stops an app by its own pid, and a forked child would
++	// keep running. A crash still writes its backtrace to crash-log.txt.
++	I_RegisterChildSignals();
++#else
+ 	if (!M_CheckParm("-nofork"))
+ 		I_Fork();
++#endif
+ #endif
+ 	I_RegisterSignals();
+ 	I_OutputMsg("Compiled for SDL version: %d.%d.%d\n",
+ 	 SDLcompiled.major, SDLcompiled.minor, SDLcompiled.patch);
+ 	I_OutputMsg("Linked with SDL version: %d.%d.%d\n",
+ 	 SDLlinked.major, SDLlinked.minor, SDLlinked.patch);
++#ifdef WEBOS_TV
++	webos_sdl_before_init();
++#endif
+ 	if (SDL_Init(0) < 0)
++	{
++#ifdef WEBOS_TV
++		webos_sdl_init_failed("SDL_Init"); // starts again on the TV's own SDL when it can
++#endif
+ 		I_Error("SRB2: SDL System Error: %s", SDL_GetError()); //Alam: Oh no....
++	}
+ #ifndef NOMUMBLE
+ 	I_SetupMumble();
+ #endif
+diff --git a/src/sdl/i_video.c b/src/sdl/i_video.c
+index 82583cc..12667ab 100644
+--- a/src/sdl/i_video.c
++++ b/src/sdl/i_video.c
+@@ -71,6 +71,9 @@
+ #include "../hu_stuff.h"
+ #include "../g_game.h"
+ #include "../i_video.h"
++#ifdef WEBOS_TV
++#include "webos.h"
++#endif
+ #include "../console.h"
+ #include "../command.h"
+ #include "../r_main.h"
+@@ -87,7 +90,11 @@
+ #endif
+ 
+ // maximum number of windowed modes (see windowedModes[][])
++#ifdef WEBOS_TV
++#define MAXWINMODES (23)
++#else
+ #define MAXWINMODES (21)
++#endif
+ 
+ /**	\brief
+ */
+@@ -166,12 +173,18 @@ static INT32 windowedModes[MAXWINMODES][2] =
+ 	{1280, 960}, // 1.33,4.00
+ 	{1280, 800}, // 1.60,4.00
+ 	{1280, 720}, // 1.66
++#ifdef WEBOS_TV
++	{ 960, 540}, // 1.77, TV
++#endif
+ 	{1152, 864}, // 1.33,3.60
+ 	{1024, 768}, // 1.33,3.20
+ 	{ 960, 600}, // 1.60,3.00
+ 	{ 800, 600}, // 1.33,2.50
+ 	{ 640, 480}, // 1.33,2.00
+ 	{ 640, 400}, // 1.60,2.00
++#ifdef WEBOS_TV
++	{ 640, 360}, // 1.77, TV default
++#endif
+ 	{ 320, 240}, // 1.33,1.00
+ 	{ 320, 200}, // 1.60,1.00
+ };
+@@ -282,6 +295,9 @@ static void VidWaitChanged(void)
+ 	if (renderer && rendermode == render_soft)
+ 	{
+ #if SDL_VERSION_ATLEAST(2, 0, 18)
++#ifdef WEBOS_TV
++		if (SDL_RenderSetVSync) // weak: missing on the TV's own SDL before 2.0.18
++#endif
+ 		SDL_RenderSetVSync(renderer, cv_vidwait.value ? 1 : 0);
+ #endif
+ 	}
+@@ -691,6 +707,10 @@ static void Impl_HandleKeyboardEvent(SDL_KeyboardEvent evt, Uint32 type)
+ 	{
+ 		return;
+ 	}
++#ifdef WEBOS_TV
++	event.key = webos_remote_key(evt.keysym.scancode, type == SDL_KEYDOWN);
++	if (!event.key)
++#endif
+ 	event.key = Impl_SDL_Scancode_To_Keycode(evt.keysym.scancode);
+ 	event.repeated = (evt.repeat != 0);
+ 	if (event.key) D_PostEvent(&event);
+@@ -973,8 +993,60 @@ void I_GetEvent(void)
+ 				Impl_HandleMouseWheelEvent(evt.wheel);
+ 				break;
+ 			case SDL_JOYAXISMOTION:
++#ifdef WEBOS_TV
++				// gamepads are read through the GameController events below
++				if (webos_pad_is_controller(evt.jaxis.which))
++					break;
++#endif
+ 				Impl_HandleJoystickAxisEvent(evt.jaxis);
+ 				break;
++#ifdef WEBOS_TV
++			case SDL_CONTROLLERAXISMOTION:
++				{
++					// LX, LY, RX, RY, LT, RT -> the joystick axes SRB2's defaults expect
++					static const int axismap[SDL_CONTROLLER_AXIS_MAX] = {0, 1, 2, 3, 4, 5};
++					SDL_JoyAxisEvent j;
++					if (evt.caxis.axis >= SDL_CONTROLLER_AXIS_MAX)
++						break;
++					memset(&j, 0, sizeof j);
++					j.type = SDL_JOYAXISMOTION;
++					j.which = evt.caxis.which;
++					j.axis = (Uint8)axismap[evt.caxis.axis];
++					j.value = evt.caxis.value;
++					Impl_HandleJoystickAxisEvent(j);
++				}
++				break;
++			case SDL_CONTROLLERBUTTONUP:
++			case SDL_CONTROLLERBUTTONDOWN:
++				{
++					// A B X Y LB RB Back Start LS RS Guide -> joy1..joy11, as on an Xbox pad
++					SDL_JoyButtonEvent j;
++					int b;
++					switch (evt.cbutton.button)
++					{
++						case SDL_CONTROLLER_BUTTON_A: b = 0; break;
++						case SDL_CONTROLLER_BUTTON_B: b = 1; break;
++						case SDL_CONTROLLER_BUTTON_X: b = 2; break;
++						case SDL_CONTROLLER_BUTTON_Y: b = 3; break;
++						case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: b = 4; break;
++						case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: b = 5; break;
++						case SDL_CONTROLLER_BUTTON_BACK: b = 6; break;
++						case SDL_CONTROLLER_BUTTON_START: b = 7; break;
++						case SDL_CONTROLLER_BUTTON_LEFTSTICK: b = 8; break;
++						case SDL_CONTROLLER_BUTTON_RIGHTSTICK: b = 9; break;
++						case SDL_CONTROLLER_BUTTON_GUIDE: b = 10; break;
++						default: b = -1; break; // the d-pad is read as a hat in I_GetJoystickEvents
++					}
++					if (b < 0)
++						break;
++					memset(&j, 0, sizeof j);
++					j.which = evt.cbutton.which;
++					j.button = (Uint8)b;
++					j.state = evt.cbutton.state;
++					Impl_HandleJoystickButtonEvent(j, evt.type == SDL_CONTROLLERBUTTONDOWN ? SDL_JOYBUTTONDOWN : SDL_JOYBUTTONUP);
++				}
++				break;
++#endif
+ #if 0
+ 			case SDL_JOYHATMOTION:
+ 				Impl_HandleJoystickHatEvent(evt.jhat)
+@@ -982,6 +1054,10 @@ void I_GetEvent(void)
+ #endif
+ 			case SDL_JOYBUTTONUP:
+ 			case SDL_JOYBUTTONDOWN:
++#ifdef WEBOS_TV
++				if (webos_pad_is_controller(evt.jbutton.which))
++					break;
++#endif
+ 				Impl_HandleJoystickButtonEvent(evt.jbutton, evt.type);
+ 				break;
+ 			case SDL_JOYDEVICEADDED:
+@@ -1061,6 +1137,9 @@ void I_GetEvent(void)
+ 				}
+ 				break;
+ 			case SDL_JOYDEVICEREMOVED:
++#ifdef WEBOS_TV
++				webos_pad_closed(evt.jdevice.which);
++#endif
+ 				if (JoyInfo.dev && !SDL_JoystickGetAttached(JoyInfo.dev))
+ 				{
+ 					CONS_Debug(DBG_GAMELOGIC, "Joystick1 removed, device index: %d\n", JoyInfo.oldjoy);
+@@ -1648,13 +1727,38 @@ static SDL_bool Impl_CreateWindow(SDL_bool fullscreen)
+ 
+ 	if (window == NULL)
+ 	{
++#ifdef WEBOS_TV
++		webos_sdl_init_failed("SDL_CreateWindow");
++#endif
+ 		CONS_Printf(M_GetText("Couldn't create window: %s\n"), SDL_GetError());
+ 		return SDL_FALSE;
+ 	}
+ 
+ 	Impl_SetWindowIcon();
+ 
++#ifdef WEBOS_TV
++	{
++		SDL_bool ok = Impl_CreateContext();
++		if (ok)
++		{
++			int dw = 0, dh = 0;
++			SDL_DisplayMode mode;
++			webos_sdl_init_ok();
++			// SDL starts text input with the video; on a TV that opens LG's keyboard
++			SDL_StopTextInput();
++			SDL_GetWindowSize(window, &dw, &dh);
++			if (SDL_GetCurrentDisplayMode(0, &mode) == 0)
++				printf("webOS: display %dx%d@%dHz, window %dx%d, game %dx%d, renderer %s\n",
++					mode.w, mode.h, mode.refresh_rate, dw, dh, realwidth, realheight,
++					SDL_GetCurrentVideoDriver());
++		}
++		else
++			webos_sdl_init_failed("SDL_CreateRenderer");
++		return ok;
++	}
++#else
+ 	return Impl_CreateContext();
++#endif
+ }
+ 
+ /*
+@@ -1742,6 +1846,9 @@ void I_StartupGraphics(void)
+ 	// Previously audio was init here for questionable reasons?
+ 	if (SDL_InitSubSystem(SDL_INIT_VIDEO) < 0)
+ 	{
++#ifdef WEBOS_TV
++		webos_sdl_init_failed("SDL_InitSubSystem(video)");
++#endif
+ 		CONS_Printf(M_GetText("Couldn't initialize SDL's Video System: %s\n"), SDL_GetError());
+ 		return;
+ 	}
+diff --git a/src/sdl/webos.c b/src/sdl/webos.c
+new file mode 100644
+index 0000000..ba64816
+--- /dev/null
++++ b/src/sdl/webos.c
+@@ -0,0 +1,422 @@
++// SONIC ROBO BLAST 2 - LG webOS TV port (see webos.h)
++// Part of srb2-webos (https://github.com/tolgakurtuluss/srb2-webos), GPL-2.0-or-later like SRB2.
++
++#ifdef WEBOS_TV
++
++#define _GNU_SOURCE
++#include <errno.h>
++#include <fcntl.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++#include "SDL.h"
++
++#include "../doomdef.h"
++#include "../doomstat.h"
++#include "../keys.h"
++#include "../console.h"
++#include "../hu_stuff.h"
++#include "../g_state.h"
++#include "webos.h"
++
++#define ENV_TV_SDL "SRB2_WEBOS_TV_SDL"
++
++static char app_dir[1024] = ".";
++static char home_dir[1024] = ".";
++static char srb2_dir[1100] = ".";
++static char ca_file[1100] = "";
++
++const char *webos_app_dir(void) { return app_dir; }
++const char *webos_ca_file(void) { return ca_file[0] ? ca_file : NULL; }
++
++// mkdir -p, then check that a file can be written there
++static int dir_is_writable(const char *dir)
++{
++	char tmp[1100], probe[1200];
++	char *p;
++	FILE *f;
++
++	snprintf(tmp, sizeof tmp, "%s", dir);
++	for (p = tmp + 1; *p; p++)
++	{
++		if (*p == '/') { *p = '\0'; mkdir(tmp, 0755); *p = '/'; }
++	}
++	if (mkdir(tmp, 0755) != 0 && errno != EEXIST)
++		return 0;
++	snprintf(probe, sizeof probe, "%s/.write_test", dir);
++	f = fopen(probe, "w");
++	if (!f)
++		return 0;
++	fclose(f);
++	unlink(probe);
++	return 1;
++}
++
++void webos_init(int argc, char **argv)
++{
++	const char *home = getenv("HOME");
++	char log[1200];
++	ssize_t len;
++	char *slash;
++	(void)argc;
++
++	// the app folder holds the game data; find it from the running program
++	len = readlink("/proc/self/exe", app_dir, sizeof app_dir - 1);
++	if (len > 0)
++		app_dir[len] = '\0';
++	else
++		snprintf(app_dir, sizeof app_dir, "%s", argv[0]);
++	slash = strrchr(app_dir, '/');
++	if (slash)
++		*slash = '\0';
++	else
++		snprintf(app_dir, sizeof app_dir, ".");
++
++	// webOS starts apps with HOME set to a private writable folder; settings,
++	// saves, addons and logs go there (in .srb2/), or next to the program
++	// when HOME can't be written
++	if (home && home[0] && dir_is_writable(home))
++		snprintf(home_dir, sizeof home_dir, "%s", home);
++	else
++	{
++		snprintf(home_dir, sizeof home_dir, "%s/userdata", app_dir);
++		dir_is_writable(home_dir);
++	}
++	setenv("HOME", home_dir, 1);
++	snprintf(srb2_dir, sizeof srb2_dir, "%s/" DEFAULTDIR, home_dir);
++	dir_is_writable(srb2_dir);
++
++	// game data (srb2.pk3 and the rest) sits next to the program
++	setenv("SRB2WADDIR", app_dir, 1);
++
++	snprintf(ca_file, sizeof ca_file, "%s/cacert.pem", app_dir);
++	if (access(ca_file, R_OK) != 0)
++		ca_file[0] = '\0';
++
++	// a TV app has no terminal
++	snprintf(log, sizeof log, "%s/stdout.log", srb2_dir);
++	// after the restart on the TV's own SDL, keep the first attempt's lines
++	if (freopen(log, getenv(ENV_TV_SDL) ? "a" : "w", stdout) != NULL)
++	{
++		setvbuf(stdout, NULL, _IOLBF, 0);
++		dup2(fileno(stdout), fileno(stderr));
++	}
++	printf("SRB2 for webOS, app %s, home %s\n", app_dir, home_dir);
++	printf("webOS: LD_LIBRARY_PATH=%s\n", getenv("LD_LIBRARY_PATH") ? getenv("LD_LIBRARY_PATH") : "(unset)");
++
++	// the game handles the remote's Back key itself; hide the pointer after 5 s
++	SDL_SetHint("SDL_WEBOS_ACCESS_POLICY_KEYS_BACK", "true");
++	SDL_SetHint("SDL_WEBOS_CURSOR_SLEEP_TIME", "5000");
++}
++
++/* ---- bundled SDL-webOS, with a way back to the TV's own SDL ---- */
++
++static void user_file(char *out, size_t size, const char *name)
++{
++	snprintf(out, size, "%s/%s", srb2_dir, name);
++}
++
++// true when SDL comes from the app's own lib/ folder. The loaded library is
++// looked up in /proc/self/maps: in a non-PIE program, dladdr() on an SDL
++// function only finds the program's own PLT entry.
++static int using_bundled_sdl(char *where, size_t size)
++{
++	char line[1400];
++	FILE *maps = fopen("/proc/self/maps", "r");
++	snprintf(where, size, "unknown");
++	if (!maps)
++		return 0;
++	while (fgets(line, sizeof line, maps))
++	{
++		char *path = strchr(line, '/');
++		if (!path || !strstr(path, "libSDL2-2.0.so"))
++			continue;
++		path[strcspn(path, "\n")] = '\0';
++		snprintf(where, size, "%s", path);
++		break;
++	}
++	fclose(maps);
++	return strncmp(where, app_dir, strlen(app_dir)) == 0;
++}
++
++static void restart_on_tv_sdl(void)
++{
++	static char cmd[8192];
++	char *args[64];
++	int argn = 0, fd, i;
++	ssize_t len;
++	static const char *tv_sdl[] = { "/usr/lib/libSDL2-2.0.so.0", "/lib/libSDL2-2.0.so.0", NULL };
++	const char *tv = NULL, *old;
++	char preload[2048];
++
++	// the same command line as this start
++	fd = open("/proc/self/cmdline", O_RDONLY);
++	len = fd >= 0 ? read(fd, cmd, sizeof cmd - 1) : -1;
++	if (fd >= 0) close(fd);
++	if (len > 0)
++	{
++		char *p;
++		cmd[len] = '\0';
++		for (p = cmd; p < cmd + len && argn < 63; p += strlen(p) + 1)
++			args[argn++] = p;
++	}
++	args[argn] = NULL;
++	if (argn == 0)
++		return;
++
++	// DT_RPATH points at the bundled SDL and wins over LD_LIBRARY_PATH, so
++	// preload the TV's own SDL instead: the loader then reuses it
++	for (i = 0; tv_sdl[i]; i++)
++		if (access(tv_sdl[i], R_OK) == 0) { tv = tv_sdl[i]; break; }
++	if (!tv)
++	{
++		printf("webOS: the TV has no SDL2 of its own to fall back to\n");
++		return;
++	}
++	old = getenv("LD_PRELOAD");
++	snprintf(preload, sizeof preload, "%s%s%s", tv, old && *old ? ":" : "", old ? old : "");
++	setenv("LD_PRELOAD", preload, 1);
++	setenv(ENV_TV_SDL, "1", 1);
++	printf("webOS: starting again with the TV's own SDL\n");
++	fflush(stdout);
++	execv("/proc/self/exe", args);
++	printf("webOS: couldn't start again (%s)\n", strerror(errno));
++}
++
++void webos_sdl_before_init(void)
++{
++	char where[1024], use_tv[1200], trying[1200];
++	SDL_version v;
++	int bundled = using_bundled_sdl(where, sizeof where);
++	FILE *f;
++
++	SDL_GetVersion(&v);
++	printf("webOS: SDL %d.%d.%d from %s%s\n", v.major, v.minor, v.patch, where,
++		getenv(ENV_TV_SDL) ? " (TV's own SDL chosen)" : "");
++	if (!bundled || getenv(ENV_TV_SDL))
++		return;
++
++	user_file(use_tv, sizeof use_tv, "use-tv-sdl");
++	user_file(trying, sizeof trying, "sdl-starting");
++	if (access(trying, F_OK) == 0)
++	{
++		// the last start died while the bundled SDL was opening the display
++		rename(trying, use_tv);
++		printf("webOS: the bundled SDL didn't finish starting last time\n");
++	}
++	if (access(use_tv, F_OK) == 0)
++	{
++		restart_on_tv_sdl();
++		return;
++	}
++	f = fopen(trying, "w");
++	if (f) fclose(f);
++}
++
++void webos_sdl_init_failed(const char *what)
++{
++	char where[1024], use_tv[1200], trying[1200];
++	FILE *f;
++
++	printf("webOS: %s failed: %s\n", what, SDL_GetError());
++	if (!using_bundled_sdl(where, sizeof where) || getenv(ENV_TV_SDL))
++		return;
++	user_file(use_tv, sizeof use_tv, "use-tv-sdl");
++	user_file(trying, sizeof trying, "sdl-starting");
++	unlink(trying);
++	f = fopen(use_tv, "w");
++	if (f) fclose(f);
++	restart_on_tv_sdl();
++}
++
++void webos_sdl_init_ok(void)
++{
++	char trying[1200];
++	user_file(trying, sizeof trying, "sdl-starting");
++	unlink(trying);
++}
++
++/* ---- remote ---- */
++
++// webOS remote keys (SDL_SCANCODE_WEBOS_* in SDL-webOS and LG's SDL)
++#define WEBOS_SCANCODE_BACK   482
++#define WEBOS_SCANCODE_RED    486
++#define WEBOS_SCANCODE_GREEN  487
++#define WEBOS_SCANCODE_YELLOW 488
++#define WEBOS_SCANCODE_BLUE   489
++#define WEBOS_SCANCODE_PAUSE  416
++#define WEBOS_MAX_SCANCODE    1024
++
++static int pressed_as[WEBOS_MAX_SCANCODE];
++static int pressed_init = 0;
++
++// while a level plays (no menu, console or chat), the remote plays the game
++static int remote_plays_game(void)
++{
++	return !menuactive && !CON_Ready() && !chat_on && gamestate == GS_LEVEL;
++}
++
++static int remote_key_now(int scancode)
++{
++	if (scancode == WEBOS_SCANCODE_BACK)
++		return KEY_ESCAPE;
++	if (remote_plays_game())
++	{
++		switch (scancode)
++		{
++			case SDL_SCANCODE_UP:     return 'w';
++			case SDL_SCANCODE_DOWN:   return 's';
++			case SDL_SCANCODE_LEFT:   return 'a';
++			case SDL_SCANCODE_RIGHT:  return 'd';
++			case SDL_SCANCODE_RETURN:
++			case SDL_SCANCODE_KP_ENTER:
++			case SDL_SCANCODE_SELECT:
++			case WEBOS_SCANCODE_GREEN:  return KEY_SPACE;  // jump
++			case WEBOS_SCANCODE_RED:    return KEY_LSHIFT; // spin
++			case WEBOS_SCANCODE_YELLOW: return 'v';        // camera toggle
++			case WEBOS_SCANCODE_BLUE:   return 'r';        // camera reset
++			case WEBOS_SCANCODE_PAUSE:
++			case SDL_SCANCODE_AUDIOPLAY: return 'p';      // pause
++			default: break;
++		}
++	}
++	else
++	{
++		switch (scancode)
++		{
++			case SDL_SCANCODE_SELECT:
++			case WEBOS_SCANCODE_GREEN: return KEY_ENTER;
++			case WEBOS_SCANCODE_RED:   return KEY_ESCAPE;
++			default: break;
++		}
++	}
++	return 0;
++}
++
++int webos_remote_key(int scancode, int down)
++{
++	int key;
++	if (!pressed_init)
++	{
++		int i;
++		for (i = 0; i < WEBOS_MAX_SCANCODE; i++) pressed_as[i] = -1;
++		pressed_init = 1;
++	}
++	if (scancode < 0 || scancode >= WEBOS_MAX_SCANCODE)
++		return 0;
++	// a release always matches what its press became, even if a menu opened in between
++	if (!down && pressed_as[scancode] >= 0)
++	{
++		key = pressed_as[scancode];
++		pressed_as[scancode] = -1;
++		return key;
++	}
++	key = remote_key_now(scancode);
++	if (down)
++		pressed_as[scancode] = key ? key : -1;
++	return key;
++}
++
++/* ---- gamepads ---- */
++
++// LG's network input service and the remote can show up as gamepads with
++// these USB ids (270e:270e and 270f:270f, depending on the webOS release)
++SDL_bool webos_is_virtual_pad(int device_index)
++{
++	SDL_JoystickGUID guid = SDL_JoystickGetDeviceGUID(device_index);
++	Uint16 vendor = (Uint16)(guid.data[4] | (guid.data[5] << 8));
++	Uint16 product = (Uint16)(guid.data[8] | (guid.data[9] << 8));
++	return ((vendor == 0x270E && product == 0x270E) || (vendor == 0x270F && product == 0x270F)) ? SDL_TRUE : SDL_FALSE;
++}
++
++int webos_first_real_pad(void)
++{
++	int i, n = SDL_NumJoysticks();
++	for (i = 0; i < n; i++)
++		if (!webos_is_virtual_pad(i))
++			return i;
++	return -1;
++}
++
++#define MAX_PADS 8
++static struct { SDL_JoystickID id; SDL_GameController *gc; } pads[MAX_PADS];
++static int pads_init = 0;
++
++static void pads_setup(void)
++{
++	int i;
++	if (pads_init) return;
++	for (i = 0; i < MAX_PADS; i++) { pads[i].id = -1; pads[i].gc = NULL; }
++	pads_init = 1;
++}
++
++void webos_pad_opened(SDL_Joystick *joy)
++{
++	SDL_JoystickID id;
++	int i, n, slot = -1;
++
++	if (!joy) return;
++	pads_setup();
++	id = SDL_JoystickInstanceID(joy);
++	for (i = 0; i < MAX_PADS; i++)
++	{
++		if (pads[i].id == id && pads[i].gc) return;
++		if (slot < 0 && !pads[i].gc) slot = i;
++	}
++	if (slot < 0) return;
++	if (SDL_WasInit(SDL_INIT_GAMECONTROLLER) == 0)
++		SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER);
++	n = SDL_NumJoysticks();
++	for (i = 0; i < n; i++)
++	{
++		if (SDL_JoystickGetDeviceInstanceID(i) != id) continue;
++		if (SDL_IsGameController(i))
++		{
++			pads[slot].gc = SDL_GameControllerOpen(i);
++			if (pads[slot].gc)
++			{
++				pads[slot].id = id;
++				printf("webOS: gamepad %s (%s)\n", SDL_GameControllerName(pads[slot].gc),
++					webos_is_virtual_pad(i) ? "LG virtual" : "real");
++			}
++		}
++		else
++			printf("webOS: joystick %s has no gamepad mapping, raw buttons used\n", SDL_JoystickNameForIndex(i));
++		break;
++	}
++}
++
++SDL_GameController *webos_pad_controller(SDL_JoystickID id)
++{
++	int i;
++	if (!pads_init || id < 0) return NULL;
++	for (i = 0; i < MAX_PADS; i++)
++		if (pads[i].gc && pads[i].id == id)
++			return pads[i].gc;
++	return NULL;
++}
++
++SDL_bool webos_pad_is_controller(SDL_JoystickID id)
++{
++	return webos_pad_controller(id) ? SDL_TRUE : SDL_FALSE;
++}
++
++void webos_pad_closed(SDL_JoystickID id)
++{
++	int i;
++	if (!pads_init) return;
++	for (i = 0; i < MAX_PADS; i++)
++	{
++		if (pads[i].gc && pads[i].id == id)
++		{
++			SDL_GameControllerClose(pads[i].gc);
++			pads[i].gc = NULL;
++			pads[i].id = -1;
++		}
++	}
++}
++
++#endif // WEBOS_TV
+diff --git a/src/sdl/webos.h b/src/sdl/webos.h
+new file mode 100644
+index 0000000..f909033
+--- /dev/null
++++ b/src/sdl/webos.h
+@@ -0,0 +1,50 @@
++// SONIC ROBO BLAST 2 - LG webOS TV port
++// Part of srb2-webos (https://github.com/tolgakurtuluss/srb2-webos), GPL-2.0-or-later like SRB2.
++//
++// Everything the TV needs that a PC doesn't: where files go, the bundled SDL
++// with a way back to the TV's own, the remote's keys and gamepads.
++
++#ifndef __SDL_WEBOS_H__
++#define __SDL_WEBOS_H__
++
++#ifdef WEBOS_TV
++
++#include "SDL.h"
++
++// Newer than the SDL of some TVs: only called when present (see the CI load
++// check), so the game still starts on the TV's own SDL when it falls back to it
++#pragma weak SDL_RenderSetVSync
++#pragma weak SDL_OpenURL
++
++// Call first in main(): finds the app folder, picks a writable home, sends
++// stdout/stderr to <home>/.srb2/stdout.log and points SRB2 at the game data.
++void webos_init(int argc, char **argv);
++
++// folder of the running program (the app folder, read-only on most TVs)
++const char *webos_app_dir(void);
++
++// path of the CA bundle shipped with the app (for https to the master server)
++const char *webos_ca_file(void);
++
++// Bundled SDL-webOS, with a way back to the TV's own SDL if it can't open the display
++void webos_sdl_before_init(void);
++void webos_sdl_init_failed(const char *what);
++void webos_sdl_init_ok(void);
++
++// Remote keys: returns the SRB2 key code for an SDL scancode, or 0 to fall
++// through to the normal table. down: press or release.
++int webos_remote_key(int scancode, int down);
++
++// LG's network input and Magic Remote can show up as gamepads; real ones first
++SDL_bool webos_is_virtual_pad(int device_index);
++int webos_first_real_pad(void); // device index, or -1
++
++// Gamepads go through SDL's GameController layer, so every pad gets the same
++// buttons and axes (A, B, X, Y, LB, RB, Back, Start, LS, RS; LX, LY, RX, RY, LT, RT)
++void webos_pad_opened(SDL_Joystick *joy);
++SDL_bool webos_pad_is_controller(SDL_JoystickID id);
++SDL_GameController *webos_pad_controller(SDL_JoystickID id);
++void webos_pad_closed(SDL_JoystickID id);
++
++#endif // WEBOS_TV
++#endif
